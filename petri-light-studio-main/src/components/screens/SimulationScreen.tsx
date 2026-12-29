@@ -1,0 +1,21 @@
+import { motion } from "framer-motion";
+import { PetriCanvas } from "@/components/petri/PetriCanvas";
+import { SimulationControls } from "@/components/simulation/SimulationControls";
+import { SimulationHistory } from "@/components/simulation/SimulationHistory";
+import { SimulationInfo } from "@/components/simulation/SimulationInfo";
+import { SimulationLegend } from "@/components/simulation/SimulationLegend";
+import { places } from "@/data/petri-network";
+import { usePetriSimulation } from "@/hooks/use-petri-simulation";
+import type { SimulationMode, SimulationSpeed } from "@/types/petri";
+
+const speedList: SimulationSpeed[] = ["very-slow", "slow", "normal", "fast", "very-fast"];
+interface Props { mode: SimulationMode; speed: SimulationSpeed; onSpeed: (speed: SimulationSpeed) => void; onFinished: (data: ReturnType<typeof usePetriSimulation>["state"], elapsed: number) => void }
+export function SimulationScreen({ mode, speed, onSpeed, onFinished }: Props) {
+  const simulation = usePetriSimulation(mode, speed);
+  const stateName = places.find((item) => item.id === simulation.currentPlace)?.shortName ?? "Distributeur en attente";
+  const finish = () => { simulation.stop(); onFinished({ ...simulation.state, status: "finished", statistics: { ...simulation.state.statistics, elapsedMs: simulation.elapsedMs } }, simulation.elapsedMs); };
+  return <motion.main initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex h-screen min-h-[700px] flex-col overflow-hidden bg-background"><header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-card px-4 shadow-xs md:px-6"><div><p className="font-mono text-[9px] uppercase text-accent">PetriDAB / Studio</p><h1 className="text-sm font-bold text-foreground">Simulation du Réseau de Petri</h1></div><div className="flex items-center gap-3"><span className={`size-2 rounded-full ${simulation.state.status === "running" ? "animate-pulse bg-enabled" : "bg-blocked"}`}/><span className="font-mono text-[10px] uppercase text-muted-foreground">{simulation.state.status === "running" ? "Exécution" : simulation.state.status === "paused" ? "En pause" : "Prêt"}</span><span className="hidden border-l border-border pl-3 font-mono text-[10px] text-muted-foreground sm:block">{mode === "automatic" ? "AUTO" : "PAS À PAS"}</span></div></header>
+    <div className="relative min-h-0 flex-1"><div className="flex h-full min-h-0 gap-3 px-3 pb-3 pt-1"><aside className="hidden w-60 shrink-0 lg:block"><SimulationLegend marking={simulation.state.marking}/></aside><div className="min-w-0 flex-1"><PetriCanvas marking={simulation.state.marking} enabledIds={simulation.enabled.map((item) => item.id)} activeTransition={simulation.state.activeTransition} currentPlace={simulation.currentPlace}/></div></div><aside className="absolute right-4 top-4 hidden w-64 space-y-3 xl:block"><SimulationInfo marking={simulation.state.marking} enabled={simulation.enabled.map((item) => item.id)} last={simulation.state.lastTransition} elapsedMs={simulation.elapsedMs} total={simulation.state.statistics.totalFirings} stateName={stateName}/><SimulationHistory events={simulation.state.history}/></aside><div className="absolute bottom-4 left-1/2 z-20 w-[calc(100%-2rem)] max-w-4xl -translate-x-1/2"><SimulationControls status={simulation.state.status} speedIndex={speedList.indexOf(speed)} onSpeed={(index) => onSpeed(speedList[index] ?? "normal")} onStart={simulation.start} onPause={simulation.pause} onStep={() => void simulation.step()} onStop={finish} onReset={simulation.reset}/></div></div>
+    <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-border bg-background p-2 xl:hidden"><SimulationLegend marking={simulation.state.marking}/><div className="space-y-3"><SimulationInfo marking={simulation.state.marking} enabled={simulation.enabled.map((item) => item.id)} last={simulation.state.lastTransition} elapsedMs={simulation.elapsedMs} total={simulation.state.statistics.totalFirings} stateName={stateName}/><SimulationHistory events={simulation.state.history}/></div></div>
+  </motion.main>;
+}
